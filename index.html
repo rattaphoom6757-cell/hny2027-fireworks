@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="th">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Happy New Year 2027 🎆</title>
+  <title>Happy New Year 2027</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -23,7 +23,7 @@
     }
     .overlay {
       position: fixed;
-      top: 11%;
+      top: 12%;
       left: 0;
       width: 100%;
       text-align: center;
@@ -38,72 +38,89 @@
       background: linear-gradient(90deg, #ffe08a, #ff9ec4, #9ce5ff, #ffe08a);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
-      margin-bottom: 6px;
     }
-    .overlay p {
-      font-size: clamp(13px, 3.6vw, 16px);
-      color: rgba(255, 255, 255, 0.82);
-    }
-    .controls {
+    .marquee {
       position: fixed;
-      bottom: 22px;
-      left: 50%;
-      transform: translateX(-50%);
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 10px;
+      bottom: 26px;
+      left: 0;
+      width: 100%;
+      overflow: hidden;
+      pointer-events: none;
       z-index: 10;
-      width: min(94vw, 480px);
+      mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+      -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
     }
-    button {
-      background: rgba(255, 255, 255, 0.14);
-      backdrop-filter: blur(8px);
-      color: #fff;
-      border: 1px solid rgba(255, 255, 255, 0.28);
-      border-radius: 999px;
-      padding: 10px 16px;
-      font-size: 13.5px;
-      font-weight: 700;
-      cursor: pointer;
+    .marquee-track {
+      display: inline-flex;
+      align-items: center;
+      white-space: nowrap;
+      will-change: transform;
+      animation: scrollLeft 135s linear infinite;
     }
-    button:active { transform: scale(0.96); }
+    .marquee-item {
+      font-size: clamp(14px, 3.8vw, 19px);
+      font-weight: 600;
+      letter-spacing: 0.4px;
+      color: rgba(255, 244, 224, 0.92);
+      text-shadow: 0 0 14px rgba(255, 196, 128, 0.55);
+      padding: 0 28px;
+    }
+    .marquee-sep {
+      color: #ffd166;
+      opacity: 0.8;
+    }
+    @keyframes scrollLeft {
+      0%   { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
   </style>
 </head>
 <body>
   <div class="overlay">
-    <h1 id="titleText">Happy New Year 2027</h1>
-    <p id="subText">แตะที่หน้าจอเพื่อยิงพลุได้เลย 🎆</p>
+    <h1>Happy New Year 2027</h1>
   </div>
 
   <canvas id="fwCanvas"></canvas>
 
-  <div class="controls">
-    <button id="burstBtn" type="button">ยิงรัว ๆ! 🚀</button>
-    <button id="autoBtn" type="button">อัตโนมัติ: เปิด</button>
-    <button id="msgBtn" type="button">เปลี่ยนคำ</button>
+  <div class="marquee" aria-hidden="true">
+    <div class="marquee-track" id="marqueeTrack"></div>
   </div>
 
   <script>
+    const WISHES = [
+      "Happy New Year’s now and always!",
+      "Happy New Year, the best time for a new beginning is now",
+      "Make way for 2027!",
+      "Greetings of the New Year. Wishing you all success in the next",
+      "A toast to the New Year. May all your resolutions become completed projects",
+      "Have a sparkling New Year!",
+      "I said this 365 days ago, but happy New Year!",
+      "May the new year bless you with health, wealth, and happiness",
+      "Here’s hoping you make the most of 2027!",
+      "Happy New Year! Thinking of you as we begin anew",
+      "We wish you a holiday season that is filled with wonder and delight!",
+      "A hope for one world family. From ours to yours",
+      "Have a sparkling New Year! Wishing you good times, good health, good cheer",
+      "Cheers to another year! I wish you happiness in the year to come",
+      "Life is short dream big and make the most of 2027!",
+      "Wishing you a very happy and prosperous new year",
+      "Don’t just hope for a great new year. Make it a great year!",
+      "I wish you a smashing New Year filled with laughter",
+      "Let your dreams take flight in the new year!",
+      "Season's greetings. Our best to you during the holidays"
+    ];
+
+    const track = document.getElementById("marqueeTrack");
+    const buildGroup = () =>
+      WISHES.map(w => `<span class="marquee-item">${w} <span class="marquee-sep">✦</span></span>`).join("");
+    track.innerHTML = buildGroup() + buildGroup();
+
     const canvas = document.getElementById("fwCanvas");
     const ctx = canvas.getContext("2d");
-    const burstBtn = document.getElementById("burstBtn");
-    const autoBtn = document.getElementById("autoBtn");
-    const msgBtn = document.getElementById("msgBtn");
-    const titleText = document.getElementById("titleText");
-    const subText = document.getElementById("subText");
-
-    const MESSAGES = [
-      ["Happy New Year 2027", "แตะที่หน้าจอเพื่อยิงพลุได้เลย 🎆"],
-      ["ขอให้ปีนี้ใจดีกับเธอ", "ส่งพลุให้จากหน้าจอนี้นะ ✨"],
-      ["ยิ้มเยอะ ๆ นะ", "กดปุ่มยิงรัว ๆ ได้เลย 🚀"]
-    ];
-    let msgIdx = 0;
 
     let w = 0, h = 0;
     let rockets = [];
     let particles = [];
-    let autoFire = true;
     let lastAuto = 0;
     let rafId = null;
 
@@ -122,14 +139,14 @@
     }
 
     function launch(targetX, targetY) {
-      const startX = w * (0.2 + Math.random() * 0.6);
+      const startX = w * (0.15 + Math.random() * 0.7);
       const startY = h + 6;
-      const tx = targetX ?? w * (0.16 + Math.random() * 0.68);
-      const ty = targetY ?? h * (0.20 + Math.random() * 0.30);
+      const tx = targetX ?? w * (0.14 + Math.random() * 0.72);
+      const ty = targetY ?? h * (0.18 + Math.random() * 0.34);
       const dx = tx - startX;
       const dy = ty - startY;
       const dist = Math.max(1, Math.hypot(dx, dy));
-      const speed = 10.5 + Math.random() * 3.8;
+      const speed = 10.5 + Math.random() * 4.0;
 
       rockets.push({
         x: startX,
@@ -142,29 +159,31 @@
     }
 
     function explode(x, y, baseColor) {
-      const count = 42 + Math.floor(Math.random() * 26);
+      const count = 48 + Math.floor(Math.random() * 28);
       for (let i = 0; i < count; i++) {
         const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.16;
-        const speed = 1.5 + Math.random() * 4.8;
+        const speed = 1.6 + Math.random() * 5.1;
         particles.push({
           x,
           y,
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed,
           alpha: 1,
-          decay: 0.015 + Math.random() * 0.015,
+          decay: 0.014 + Math.random() * 0.014,
           color: Math.random() < 0.25 ? "#ffffff" : baseColor,
-          size: 1.7 + Math.random() * 2.1
+          size: 1.7 + Math.random() * 2.2
         });
       }
     }
 
     function animate(now = performance.now()) {
-      ctx.fillStyle = "rgba(7, 7, 12, 0.22)";
+      ctx.fillStyle = "rgba(7, 7, 12, 0.20)";
       ctx.fillRect(0, 0, w, h);
 
-      if (autoFire && now - lastAuto > 720 + Math.random() * 680) {
+      // ถี่ขึ้นนิดหน่อยจากเดิม (~420–820 ms)
+      if (now - lastAuto > 420 + Math.random() * 400) {
         launch();
+        if (Math.random() < 0.35) launch();
         lastAuto = now;
       }
 
@@ -214,23 +233,6 @@
       launch(e.clientX, e.clientY);
     });
 
-    burstBtn.addEventListener("click", () => {
-      for (let i = 0; i < 5; i++) {
-        setTimeout(() => launch(), i * 150);
-      }
-    });
-
-    autoBtn.addEventListener("click", () => {
-      autoFire = !autoFire;
-      autoBtn.textContent = `อัตโนมัติ: ${autoFire ? "เปิด" : "ปิด"}`;
-    });
-
-    msgBtn.addEventListener("click", () => {
-      msgIdx = (msgIdx + 1) % MESSAGES.length;
-      titleText.textContent = MESSAGES[msgIdx][0];
-      subText.textContent = MESSAGES[msgIdx][1];
-    });
-
     document.addEventListener("visibilitychange", () => {
       if (document.hidden && rafId) {
         cancelAnimationFrame(rafId);
@@ -245,9 +247,9 @@
     resize();
     ctx.fillStyle = "#07070c";
     ctx.fillRect(0, 0, w, h);
-    setTimeout(() => launch(w * 0.3, h * 0.3), 150);
-    setTimeout(() => launch(w * 0.7, h * 0.28), 340);
-    setTimeout(() => launch(w * 0.5, h * 0.22), 520);
+    setTimeout(() => launch(w * 0.25, h * 0.30), 120);
+    setTimeout(() => launch(w * 0.50, h * 0.22), 260);
+    setTimeout(() => launch(w * 0.75, h * 0.30), 400);
     rafId = requestAnimationFrame(animate);
   </script>
 </body>
