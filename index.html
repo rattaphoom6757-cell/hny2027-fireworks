@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Happy New Year 2027 🎆</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #07070c;
+      color: #ffffff;
+      font-family: system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      touch-action: manipulation;
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100dvh;
+      cursor: crosshair;
+    }
+    .overlay {
+      position: fixed;
+      top: 11%;
+      left: 0;
+      width: 100%;
+      text-align: center;
+      pointer-events: none;
+      padding: 0 16px;
+      text-shadow: 0 0 24px rgba(255, 200, 120, 0.65);
+      z-index: 5;
+    }
+    .overlay h1 {
+      font-size: clamp(28px, 7.2vw, 52px);
+      letter-spacing: 1.5px;
+      background: linear-gradient(90deg, #ffe08a, #ff9ec4, #9ce5ff, #ffe08a);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 6px;
+    }
+    .overlay p {
+      font-size: clamp(13px, 3.6vw, 16px);
+      color: rgba(255, 255, 255, 0.82);
+    }
+    .controls {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      z-index: 10;
+      width: min(94vw, 480px);
+    }
+    button {
+      background: rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(8px);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      border-radius: 999px;
+      padding: 10px 16px;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:active { transform: scale(0.96); }
+  </style>
+</head>
+<body>
+  <div class="overlay">
+    <h1 id="titleText">Happy New Year 2027</h1>
+    <p id="subText">แตะที่หน้าจอเพื่อยิงพลุได้เลย 🎆</p>
+  </div>
+
+  <canvas id="fwCanvas"></canvas>
+
+  <div class="controls">
+    <button id="burstBtn" type="button">ยิงรัว ๆ! 🚀</button>
+    <button id="autoBtn" type="button">อัตโนมัติ: เปิด</button>
+    <button id="msgBtn" type="button">เปลี่ยนคำ</button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("fwCanvas");
+    const ctx = canvas.getContext("2d");
+    const burstBtn = document.getElementById("burstBtn");
+    const autoBtn = document.getElementById("autoBtn");
+    const msgBtn = document.getElementById("msgBtn");
+    const titleText = document.getElementById("titleText");
+    const subText = document.getElementById("subText");
+
+    const MESSAGES = [
+      ["Happy New Year 2027", "แตะที่หน้าจอเพื่อยิงพลุได้เลย 🎆"],
+      ["ขอให้ปีนี้ใจดีกับเธอ", "ส่งพลุให้จากหน้าจอนี้นะ ✨"],
+      ["ยิ้มเยอะ ๆ นะ", "กดปุ่มยิงรัว ๆ ได้เลย 🚀"]
+    ];
+    let msgIdx = 0;
+
+    let w = 0, h = 0;
+    let rockets = [];
+    let particles = [];
+    let autoFire = true;
+    let lastAuto = 0;
+    let rafId = null;
+
+    const COLORS = [
+      "#ff5e7e", "#ffd166", "#06d6a0", "#4cc9f0",
+      "#c77dff", "#ff9f1c", "#ffffff", "#ff8fab"
+    ];
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = Math.max(1, window.innerWidth);
+      h = Math.max(1, window.innerHeight);
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function launch(targetX, targetY) {
+      const startX = w * (0.2 + Math.random() * 0.6);
+      const startY = h + 6;
+      const tx = targetX ?? w * (0.16 + Math.random() * 0.68);
+      const ty = targetY ?? h * (0.20 + Math.random() * 0.30);
+      const dx = tx - startX;
+      const dy = ty - startY;
+      const dist = Math.max(1, Math.hypot(dx, dy));
+      const speed = 10.5 + Math.random() * 3.8;
+
+      rockets.push({
+        x: startX,
+        y: startY,
+        vx: (dx / dist) * speed,
+        vy: (dy / dist) * speed,
+        targetY: ty,
+        color: COLORS[Math.floor(Math.random() * COLORS.length)]
+      });
+    }
+
+    function explode(x, y, baseColor) {
+      const count = 42 + Math.floor(Math.random() * 26);
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.16;
+        const speed = 1.5 + Math.random() * 4.8;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          alpha: 1,
+          decay: 0.015 + Math.random() * 0.015,
+          color: Math.random() < 0.25 ? "#ffffff" : baseColor,
+          size: 1.7 + Math.random() * 2.1
+        });
+      }
+    }
+
+    function animate(now = performance.now()) {
+      ctx.fillStyle = "rgba(7, 7, 12, 0.22)";
+      ctx.fillRect(0, 0, w, h);
+
+      if (autoFire && now - lastAuto > 720 + Math.random() * 680) {
+        launch();
+        lastAuto = now;
+      }
+
+      for (let i = rockets.length - 1; i >= 0; i--) {
+        const r = rockets[i];
+        r.x += r.vx;
+        r.y += r.vy;
+        r.vy += 0.085;
+
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, 2.5, 0, Math.PI * 2);
+        ctx.fillStyle = r.color;
+        ctx.fill();
+
+        if (r.vy >= 0 || r.y <= r.targetY) {
+          explode(r.x, r.y, r.color);
+          rockets.splice(i, 1);
+        }
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.055;
+        p.vx *= 0.985;
+        p.alpha -= p.decay;
+
+        if (p.alpha <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.alpha);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fillStyle = p.color;
+        ctx.fill();
+        ctx.restore();
+      }
+
+      rafId = requestAnimationFrame(animate);
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      launch(e.clientX, e.clientY);
+    });
+
+    burstBtn.addEventListener("click", () => {
+      for (let i = 0; i < 5; i++) {
+        setTimeout(() => launch(), i * 150);
+      }
+    });
+
+    autoBtn.addEventListener("click", () => {
+      autoFire = !autoFire;
+      autoBtn.textContent = `อัตโนมัติ: ${autoFire ? "เปิด" : "ปิด"}`;
+    });
+
+    msgBtn.addEventListener("click", () => {
+      msgIdx = (msgIdx + 1) % MESSAGES.length;
+      titleText.textContent = MESSAGES[msgIdx][0];
+      subText.textContent = MESSAGES[msgIdx][1];
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      } else if (!document.hidden && !rafId) {
+        lastAuto = performance.now();
+        rafId = requestAnimationFrame(animate);
+      }
+    });
+
+    window.addEventListener("resize", resize);
+    resize();
+    ctx.fillStyle = "#07070c";
+    ctx.fillRect(0, 0, w, h);
+    setTimeout(() => launch(w * 0.3, h * 0.3), 150);
+    setTimeout(() => launch(w * 0.7, h * 0.28), 340);
+    setTimeout(() => launch(w * 0.5, h * 0.22), 520);
+    rafId = requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
