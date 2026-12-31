@@ -39,39 +39,34 @@
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
     }
-    .marquee {
+    .wish-layer {
       position: fixed;
-      bottom: 26px;
       left: 0;
-      width: 100%;
-      overflow: hidden;
+      right: 0;
+      bottom: 4%;
+      height: 118px;
       pointer-events: none;
+      overflow: hidden;
       z-index: 10;
-      mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
-      -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+      mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
+      -webkit-mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
     }
-    .marquee-track {
-      display: inline-flex;
-      align-items: center;
+    .wish-item {
+      position: absolute;
+      top: 42px;
+      left: 0;
       white-space: nowrap;
-      will-change: transform;
-      animation: scrollLeft 135s linear infinite;
-    }
-    .marquee-item {
       font-size: clamp(14px, 3.8vw, 19px);
       font-weight: 600;
       letter-spacing: 0.4px;
-      color: rgba(255, 244, 224, 0.92);
+      color: rgba(255, 244, 224, 0.94);
       text-shadow: 0 0 14px rgba(255, 196, 128, 0.55);
-      padding: 0 28px;
+      will-change: transform, opacity;
     }
-    .marquee-sep {
+    .wish-sep {
       color: #ffd166;
-      opacity: 0.8;
-    }
-    @keyframes scrollLeft {
-      0%   { transform: translateX(0); }
-      100% { transform: translateX(-50%); }
+      margin-left: 14px;
+      opacity: 0.85;
     }
   </style>
 </head>
@@ -82,9 +77,7 @@
 
   <canvas id="fwCanvas"></canvas>
 
-  <div class="marquee" aria-hidden="true">
-    <div class="marquee-track" id="marqueeTrack"></div>
-  </div>
+  <div class="wish-layer" id="wishLayer" aria-hidden="true"></div>
 
   <script>
     const WISHES = [
@@ -110,11 +103,7 @@
       "Season's greetings. Our best to you during the holidays"
     ];
 
-    const track = document.getElementById("marqueeTrack");
-    const buildGroup = () =>
-      WISHES.map(w => `<span class="marquee-item">${w} <span class="marquee-sep">✦</span></span>`).join("");
-    track.innerHTML = buildGroup() + buildGroup();
-
+    const wishLayer = document.getElementById("wishLayer");
     const canvas = document.getElementById("fwCanvas");
     const ctx = canvas.getContext("2d");
 
@@ -122,7 +111,60 @@
     let rockets = [];
     let particles = [];
     let lastAuto = 0;
+    let lastTime = performance.now();
     let rafId = null;
+
+    // สร้างโหนดคำอวยพรแบบลอยขึ้นลง + เลื่อนไปซ้ายช้า ๆ
+    const wishNodes = WISHES.map((text, idx) => {
+      const el = document.createElement("div");
+      el.className = "wish-item";
+      el.innerHTML = `${text}<span class="wish-sep">✦</span>`;
+      wishLayer.appendChild(el);
+      return {
+        el,
+        x: 0,
+        width: 240,
+        phase: idx * 0.85,
+        speed: 26 + (idx % 3) * 4, // พิกเซลต่อวินาที (ช้า-นุ่ม)
+        amp: 16 + (idx % 3) * 5,    // ความสูงคลื่นลอยขึ้นลง
+        freq: 1.6 + (idx % 2) * 0.35
+      };
+    });
+
+    function layoutWishes() {
+      const startX = Math.max(window.innerWidth, 360);
+      let cursor = startX;
+      for (const item of wishNodes) {
+        item.width = item.el.offsetWidth || 260;
+        item.x = cursor;
+        cursor += item.width + 90;
+      }
+    }
+
+    function updateWishes(dt, nowSec) {
+      const viewW = window.innerWidth;
+      let maxRight = viewW;
+      for (const item of wishNodes) {
+        const right = item.x + item.width;
+        if (right > maxRight) maxRight = right;
+      }
+
+      for (const item of wishNodes) {
+        item.x -= item.speed * dt;
+        if (item.x + item.width < -60) {
+          item.x = maxRight + 90;
+          maxRight = item.x + item.width;
+        }
+        const waveY = Math.sin(nowSec * item.freq + item.phase) * item.amp;
+        const edgeFade = Math.min(
+          1,
+          Math.max(0.15, (item.x + item.width) / 140),
+          Math.max(0.15, (viewW - item.x) / 140)
+        );
+        item.el.style.opacity = edgeFade.toFixed(2);
+        item.el.style.transform = `translate3d(${item.x.toFixed(1)}px, ${waveY.toFixed(1)}px, 0)`;
+      }
+    }
 
     const COLORS = [
       "#ff5e7e", "#ffd166", "#06d6a0", "#4cc9f0",
@@ -136,6 +178,7 @@
       canvas.width = Math.floor(w * dpr);
       canvas.height = Math.floor(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      layoutWishes();
     }
 
     function launch(targetX, targetY) {
@@ -177,10 +220,14 @@
     }
 
     function animate(now = performance.now()) {
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      lastTime = now;
+
+      updateWishes(dt, now / 1000);
+
       ctx.fillStyle = "rgba(7, 7, 12, 0.20)";
       ctx.fillRect(0, 0, w, h);
 
-      // ถี่ขึ้นนิดหน่อยจากเดิม (~420–820 ms)
       if (now - lastAuto > 420 + Math.random() * 400) {
         launch();
         if (Math.random() < 0.35) launch();
@@ -238,7 +285,8 @@
         cancelAnimationFrame(rafId);
         rafId = null;
       } else if (!document.hidden && !rafId) {
-        lastAuto = performance.now();
+        lastTime = performance.now();
+        lastAuto = lastTime;
         rafId = requestAnimationFrame(animate);
       }
     });
