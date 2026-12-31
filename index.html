@@ -114,7 +114,7 @@
     let lastTime = performance.now();
     let rafId = null;
 
-    // สร้างโหนดคำอวยพรแบบลอยขึ้นลง + เลื่อนไปซ้าย (~500 px/s)
+    // สร้างโหนดคำอวยพรแบบลอยขึ้นลง + เลื่อนไปซ้าย (~360 px/s)
     const wishNodes = WISHES.map((text, idx) => {
       const el = document.createElement("div");
       el.className = "wish-item";
@@ -125,9 +125,9 @@
         x: 0,
         width: 240,
         phase: idx * 0.85,
-        speed: 500 + (idx % 3) * 15, // 500, 515, 530 px/s
+        speed: 360 + (idx % 3) * 15, // 360, 375, 390 px/s
         amp: 18 + (idx % 3) * 5,
-        freq: 2.9 + (idx % 2) * 0.4
+        freq: 2.7 + (idx % 2) * 0.4
       };
     });
 
